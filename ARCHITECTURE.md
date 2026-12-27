@@ -29,7 +29,7 @@ agent and the REST helpers.
 | --- | --- |
 | `src/lib/guardrails.ts` | Pure diet/allergen rules (`checkDish`), budget/high-value rules (`checkTotal`), allergen alias normalisation, `isExplicitYes`. No DB, no LLM. |
 | `src/lib/service.ts` | The single service layer: search, menu, cart, preview, place, track, cancel, list, confirmation validation. |
-| `src/lib/tool-defs.ts` | The 11 MCP tools: Zod input **and** output schemas, descriptions, thin handlers that call the service, human summaries for UI stamps. |
+| `src/lib/tool-defs.ts` | The 12 MCP tools: Zod input **and** output schemas, descriptions, thin handlers that call the service, human summaries for UI stamps. |
 | `src/lib/agent.ts` | Streaming Gemini/Groq agent for the web chat: system prompt, tool wrapper, gate-aware `place_order`, NDJSON events. |
 | `src/app/api/chat/route.ts` | Chat HTTP endpoint. Owns the server-side confirmation gate and the one-conversation-per-user state. |
 | `src/app/mcp/route.ts` | Streamable HTTP MCP endpoint (`mcp-handler`), authenticated per request with a hashed bearer token. |
