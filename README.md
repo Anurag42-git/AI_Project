@@ -99,11 +99,12 @@ Create a token on `/settings` (shown once) or mint a throwaway eval user:
 curl -s -X POST https://twiggy-genie-three-xi.vercel.app/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-# -> {"token":"tg_...","user":{"id":"...","name":"Eval User",...}}
+# -> {"token":"tg_..."}
 ```
 
-`POST /api/eval/token` accepts `{diet?, allergens?, city?, budget?}` and creates a fresh user each
-call.
+`POST /api/eval/token` accepts `{diet, city, allergens?, budget?}` and creates a fresh user and
+MCP bearer token on each call. The response contains only `{"token":"tg_..."}`; keep that token
+private and send it only in the `Authorization: Bearer` header.
 
 ### Tools
 
@@ -245,7 +246,16 @@ Cost is an **estimate** from token usage reported by the streaming API at list p
 
 ### Results — production run
 
-PROD_EVAL_PLACEHOLDER
+A complete production evaluation has not yet been recorded. The historical production smoke-test
+log below is a separate 23-check MCP/API test and is not a substitute for the 40-intent LLM eval.
+Run the production eval after configuring a valid Gemini key and database connection:
+
+```bash
+EVAL_BASE_URL=https://twiggy-genie-three-xi.vercel.app npm run eval
+```
+
+Review the generated report before sharing it. Do not publish API keys, bearer tokens, database
+URLs, or user addresses.
 
 ### Results — local run (for comparison)
 
