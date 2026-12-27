@@ -158,8 +158,10 @@ export const orders = pgTable(
 /** One Genie chat thread. `awaitingConfirmation` gates the place_order tool (server-side). */
 export const conversations = pgTable('conversations', {
   id: uuid('id').primaryKey().defaultRandom(),
+  // One conversation per user: the confirmation gate lives on this row, so it must be unique.
   userId: uuid('user_id')
     .notNull()
+    .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
   awaitingConfirmation: boolean('awaiting_confirmation').notNull().default(false),
   pendingConfirmationId: text('pending_confirmation_id'),

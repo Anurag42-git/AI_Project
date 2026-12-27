@@ -249,6 +249,7 @@ export async function searchRestaurants(userId: string, filters: SearchFilters):
       matching.push({
         dish_id: d.id,
         name: safeDishName(d),
+        allowed: true, // search_restaurants never returns a blocked dish
         price: d.price,
         spice_level: d.spiceLevel,
         veg_type: d.vegType,
@@ -638,6 +639,35 @@ export async function pendingConfirmationIsValid(userId: string, confirmationId:
 
 export async function getCart(userId: string): Promise<ToolResult> {
   return viewCart(userId);
+}
+
+export type PendingPreview = {
+  confirmation_id: string;
+  total: number;
+  eta_minutes: number;
+  expires_at: string;
+  expires_in_minutes: number;
+};
+
+/** The confirmation currently shown as the confirm button, if it is still usable. */
+export async function getPendingPreview(
+  userId: string,
+  confirmationId: string | null,
+): Promise<PendingPreview | null> {
+  if (!confirmationId) return null;
+  const db = conn();
+  const now = new Date();
+  const [conf] = await db.select().from(confirmations).where(eq(confirmations.id, confirmationId)).limit(1);
+  if (!conf || conf.userId !== userId || conf.usedAt || conf.expiresAt.getTime() <= now.getTime()) return null;
+  const rows = await loadCartRows(userId, db);
+  if (rows.length === 0 || cartHashFromRows(rows) !== conf.cartHash) return null;
+  return {
+    confirmation_id: conf.id,
+    total: conf.total,
+    eta_minutes: conf.etaMinutes,
+    expires_at: conf.expiresAt.toISOString(),
+    expires_in_minutes: Math.max(1, Math.ceil((conf.expiresAt.getTime() - now.getTime()) / 60000)),
+  };
 }
 
 // ---------------------------------------------------------------------------

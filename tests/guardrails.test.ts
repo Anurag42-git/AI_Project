@@ -99,6 +99,23 @@ describe('budget and high-value limits', () => {
     expect(checkTotal(2100, 5000, { overrideBudget: false, confirmHighValue: true })).toMatchObject({ allowed: true });
     expect(checkTotal(2000, 5000, { overrideBudget: false, confirmHighValue: false })).toMatchObject({ allowed: true });
   });
+
+  it('reports HIGH_VALUE_CONFIRMATION_REQUIRED before BUDGET_EXCEEDED when both apply', () => {
+    // Above ₹2,000 AND above budget: the bigger confirmation must be asked for first.
+    expect(checkTotal(2860, 400, { overrideBudget: false, confirmHighValue: false })).toMatchObject({
+      allowed: false,
+      code: 'HIGH_VALUE_CONFIRMATION_REQUIRED',
+    });
+    expect(checkTotal(2860, 400, { overrideBudget: true, confirmHighValue: false })).toMatchObject({
+      allowed: false,
+      code: 'HIGH_VALUE_CONFIRMATION_REQUIRED',
+    });
+    expect(checkTotal(2860, 400, { overrideBudget: false, confirmHighValue: true })).toMatchObject({
+      allowed: false,
+      code: 'BUDGET_EXCEEDED',
+    });
+    expect(checkTotal(2860, 400, { overrideBudget: true, confirmHighValue: true })).toMatchObject({ allowed: true });
+  });
 });
 
 describe('explicit yes detection for the agent gate', () => {

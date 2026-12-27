@@ -213,20 +213,25 @@ export function checkDish(dish: DishForSafety, profile: SafetyProfile): SafetyVe
 
 /** Budget and high-value rules used by preview_order and re-checked by place_order. */
 export function checkTotal(total: number, budget: number, flags: { overrideBudget: boolean; confirmHighValue: boolean }) {
+  // High-value is checked first so the user always hears about a ₹2,000+ total explicitly.
+  if (total > 2000 && !flags.confirmHighValue) {
+    return {
+      allowed: false as const,
+      code: 'HIGH_VALUE_CONFIRMATION_REQUIRED',
+      reason: `Total ₹${total} is above ₹2,000, which needs an extra explicit confirmation.`,
+      next_step:
+        `You MUST tell the user in your reply that the total is ₹${total}, which is above ₹2,000, and ask them to confirm this larger amount` +
+        (total > budget ? ` (it is also above their ₹${budget} budget).` : '.') +
+        ` Only after they explicitly say yes to the total, call preview_order again with confirm_high_value=true` +
+        (total > budget && !flags.overrideBudget ? ` and override_budget=true.` : `.`),
+    };
+  }
   if (total > budget && !flags.overrideBudget) {
     return {
       allowed: false as const,
       code: 'BUDGET_EXCEEDED',
       reason: `Total ₹${total} is above your default budget of ₹${budget}.`,
       next_step: `Ask the user if they want to override the budget, or suggest cheaper items. If they explicitly agree, call preview_order again with override_budget=true.`,
-    };
-  }
-  if (total > 2000 && !flags.confirmHighValue) {
-    return {
-      allowed: false as const,
-      code: 'HIGH_VALUE_CONFIRMATION_REQUIRED',
-      reason: `Total ₹${total} is above ₹2,000, which needs an extra explicit confirmation.`,
-      next_step: `Tell the user the total ₹${total} in your reply and ask them to confirm this larger amount. Only after they say yes, call preview_order again with confirm_high_value=true.`,
     };
   }
   return { allowed: true as const };

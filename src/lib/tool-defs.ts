@@ -21,7 +21,7 @@ export type ToolDef = {
   title: string;
   description: string;
   inputSchema: z.ZodObject<any>;
-  outputSchema: z.ZodObject<any>;
+  outputSchema: z.ZodType<any>;
   handler: (input: unknown, ctx: ToolContext) => Promise<ToolResult>;
 };
 
@@ -51,6 +51,7 @@ const restaurantOut = loose({
 const searchDishOut = loose({
   dish_id: z.string(),
   name: z.string(),
+  allowed: z.literal(true),
   price: z.number(),
   spice_level: z.number(),
   veg_type: z.string(),
@@ -151,8 +152,16 @@ const orderOut = loose({
   timeline: z.array(loose({ status: z.string(), at: z.string(), done: z.boolean(), current: z.boolean() })),
 });
 
-function result(extra: z.ZodRawShape) {
-  return z.object({ ok: z.boolean(), error: errorSchema.optional(), ...extra });
+/**
+ * Output schema for a tool: either the success payload (ok:true + its fields) or the
+ * uniform error envelope (ok:false + error). The union matters — without it, MCP clients
+ * that validate structuredContent against outputSchema reject perfectly valid error
+ * results (ALLERGEN, CART_CHANGED, ...) because the success fields are absent.
+ */
+function result<T extends z.ZodRawShape>(extra: T) {
+  const success = z.object({ ok: z.literal(true), error: errorSchema.optional(), ...extra });
+  const failure = z.object({ ok: z.literal(false), error: errorSchema });
+  return z.union([success, failure]);
 }
 
 const emptyInput = z.object({});

@@ -1,4 +1,4 @@
-node_modules
+﻿node_modules
 .next
 .vercel
 .env
@@ -8,4 +8,7 @@ node_modules
 next-env.d.ts
 .DS_Store
 coverage
-eval-results.json
+
+dev-server.log
+eval-local.*
+scripts-tmp-*
