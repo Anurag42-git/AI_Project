@@ -2204,3 +2204,99 @@ code {
     transform: none;
   }
 }
+
+/* --- Your usual quick action + live tracking indicator --- */
+.usual-row {
+  display: flex;
+  padding: 6px 14px 0;
+}
+
+.usual-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px dashed var(--ink);
+  border-radius: 999px;
+  padding: 6px 11px 6px 7px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.usual-btn:hover:not(:disabled) {
+  background: rgba(242, 183, 5, 0.22);
+  transform: translateY(-1px);
+}
+
+.usual-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.usual-tag {
+  flex: none;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink);
+  background: var(--turmeric);
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.usual-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--leaf);
+  padding: 4px 2px;
+}
+
+.live-note.is-retry {
+  color: var(--ink-70);
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 560px) {
+  .usual-row {
+    padding: 6px 10px 0;
+  }
+}

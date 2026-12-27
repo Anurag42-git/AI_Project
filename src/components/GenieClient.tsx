@@ -97,6 +97,16 @@ type User = {
   budget: number;
 };
 
+type Usual = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  restaurant: { id: string; name: string };
+  times_ordered: number;
+};
+
+type LiveState = 'off' | 'live' | 'reconnecting';
+
 const STARTERS = [
   'Something spicy under ₹300 that arrives in 30 minutes, no peanuts. I am vegetarian.',
   'Get me a light Jain lunch.',
@@ -153,6 +163,8 @@ export default function GenieClient() {
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [usual, setUsual] = useState<Usual | null>(null);
+  const [live, setLive] = useState<LiveState>('off');
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
   const [sending, setSending] = useState(false);
@@ -189,6 +201,7 @@ export default function GenieClient() {
       setCart(data.cart ?? null);
       setOrders(data.orders ?? []);
       setPending(data.pending ?? null);
+      setUsual(data.usual ?? null);
     } catch (err) {
       setError((err as Error).message || 'Something went wrong while loading.');
     } finally {
@@ -211,13 +224,118 @@ export default function GenieClient() {
     }
   }, []);
 
-  // Keep the ticket status fresh while an order is in flight.
+  const latestOrderForLive = orders[0] ?? null;
+  const liveOrderId =
+    latestOrderForLive && latestOrderForLive.status !== 'DELIVERED' && latestOrderForLive.status !== 'CANCELLED'
+      ? latestOrderForLive.id
+      : null;
+
+  // Live order tracking: Server-Sent Events (push every status change) with automatic
+  // reconnect, and a polling fallback if the stream keeps failing.
   useEffect(() => {
-    const latest = orders[0];
-    if (!latest || latest.status === 'DELIVERED' || latest.status === 'CANCELLED') return;
-    const timer = window.setInterval(refreshOrders, 15000);
-    return () => window.clearInterval(timer);
-  }, [orders, refreshOrders]);
+    if (!liveOrderId) {
+      setLive('off');
+      return;
+    }
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      setLive('off');
+      const timer = window.setInterval(refreshOrders, 5000);
+      return () => window.clearInterval(timer);
+    }
+
+    let stopped = false;
+    let source: EventSource | null = null;
+    let errors = 0;
+    let pollTimer: number | null = null;
+    let retryTimer: number | null = null;
+
+    const startPolling = () => {
+      if (pollTimer != null) return;
+      pollTimer = window.setInterval(() => void refreshOrders(), 5000);
+    };
+    const stopPolling = () => {
+      if (pollTimer == null) return;
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    };
+
+    const connect = () => {
+      if (stopped) return;
+      source = new EventSource(`/api/orders/stream?order_id=${encodeURIComponent(liveOrderId)}`);
+      source.addEventListener('hello', () => {
+        errors = 0;
+        stopPolling();
+        setLive('live');
+      });
+      source.addEventListener('order', (event) => {
+        errors = 0;
+        setLive('live');
+        try {
+          const data = JSON.parse((event as MessageEvent).data) as { order?: Order; orders?: Order[] };
+          if (Array.isArray(data.orders) && data.orders.length > 0) {
+            setOrders((prev) => {
+              const byId = new Map(prev.map((o) => [o.id, o]));
+              for (const o of data.orders as Order[]) byId.set(o.id, o);
+              return [...byId.values()].sort((a, b) => (a.placed_at < b.placed_at ? 1 : -1));
+            });
+          } else if (data.order) {
+            const updated = data.order;
+            setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+          }
+        } catch {
+          // Ignore a malformed event; the next one will be clean.
+        }
+      });
+      source.addEventListener('done', (event) => {
+        try {
+          const data = JSON.parse((event as MessageEvent).data) as { order_id?: string; status?: string };
+          if (data.order_id && data.status) {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === data.order_id ? { ...o, status: data.status as string, can_cancel: false } : o,
+              ),
+            );
+          }
+        } catch {
+          // ignore
+        }
+        source?.close();
+        source = null;
+        setLive('off');
+        // Pull the final server view (timeline, can_cancel) once the order reaches a terminal state.
+        void refreshOrders();
+      });
+      source.addEventListener('reconnect', () => {
+        // The server rotates the stream before the function timeout; EventSource reconnects.
+        setLive('reconnecting');
+      });
+      source.onerror = () => {
+        errors += 1;
+        setLive('reconnecting');
+        if (errors >= 3) {
+          source?.close();
+          source = null;
+          startPolling();
+          // Try SSE again shortly; the browser's normal retry also keeps running.
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            if (!stopped) {
+              errors = 0;
+              connect();
+            }
+          }, 15000);
+        }
+      };
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      source?.close();
+      stopPolling();
+      if (retryTimer != null) window.clearTimeout(retryTimer);
+    };
+  }, [liveOrderId, refreshOrders]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -277,7 +395,9 @@ export default function GenieClient() {
           if (event.type === 'delta' && typeof event.text === 'string') {
             patchAssistant((m) => ({ ...m, content: m.content + event.text }));
           } else if (event.type === 'tool_start' && event.stamp) {
-            const stamp: Stamp = { ...event.stamp, status: 'running', summary: 'Running…' };
+            // A readable live trace while the tool runs, e.g. "Search restaurants…".
+            const title = typeof event.stamp.title === 'string' && event.stamp.title ? event.stamp.title : 'Working';
+            const stamp: Stamp = { ...event.stamp, status: 'running', summary: `${title}…` };
             patchAssistant((m) => ({ ...m, stamps: [...m.stamps, stamp] }));
           } else if (event.type === 'tool_end' && event.stamp) {
             const stamp: Stamp = { ...event.stamp };
@@ -600,6 +720,26 @@ export default function GenieClient() {
               </div>
             )}
 
+            {usual && (
+              <div className="usual-row">
+                <button
+                  type="button"
+                  className="usual-btn"
+                  onClick={() =>
+                    sendMessage(
+                      `Order my usual please: ${usual.quantity} × ${usual.name} from ${usual.restaurant.name}.`,
+                    )
+                  }
+                  disabled={sending}
+                >
+                  <span className="usual-tag">Your usual</span>
+                  <span className="usual-text">
+                    {usual.quantity} × {usual.name} · {usual.restaurant.name}
+                  </span>
+                </button>
+              </div>
+            )}
+
             <form
               className="composer"
               onSubmit={(e) => {
@@ -744,6 +884,7 @@ export default function GenieClient() {
                 <OrderBlock
                   order={latestOrder}
                   busy={orderBusy}
+                  live={live}
                   onRefresh={refreshOrders}
                   onCancel={cancelLatestOrder}
                 />
@@ -838,15 +979,18 @@ function StampDetail({ stamp }: { stamp: Stamp }) {
 function OrderBlock({
   order,
   busy,
+  live,
   onRefresh,
   onCancel,
 }: {
   order: Order;
   busy: boolean;
+  live: LiveState;
   onRefresh: () => void;
   onCancel: () => void;
 }) {
   const cancelled = order.status === 'CANCELLED';
+  const delivered = order.status === 'DELIVERED';
   return (
     <div className="order-block">
       <div className={`ink-stamp ${cancelled ? 'cancelled' : 'placed'}`} aria-label={cancelled ? 'Order cancelled' : 'Order placed'}>
@@ -879,6 +1023,12 @@ function OrderBlock({
         </ol>
       )}
       <div className="order-actions">
+        {!cancelled && !delivered && live !== 'off' && (
+          <span className={`live-note ${live === 'live' ? 'is-live' : 'is-retry'}`} role="status">
+            <i className="live-dot" aria-hidden="true" />
+            {live === 'live' ? 'Live updates' : 'Reconnecting…'}
+          </span>
+        )}
         <button type="button" className="mini-btn" onClick={onRefresh} disabled={busy}>
           Refresh status
         </button>

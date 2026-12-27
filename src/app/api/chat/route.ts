@@ -9,6 +9,7 @@ import { isExplicitYes } from '@/lib/guardrails';
 import {
   getCart,
   getPendingPreview,
+  getUsualOrder,
   listOrders,
   pendingConfirmationIsValid,
   previewOrder,
@@ -75,7 +76,7 @@ export async function GET(req: Request) {
     .orderBy(asc(messages.createdAt))
     .limit(60);
   const pendingId = conv.awaitingConfirmation ? conv.pendingConfirmationId : null;
-  const state = await statePayload(user.id, pendingId);
+  const [state, usual] = await Promise.all([statePayload(user.id, pendingId), getUsualOrder(user.id)]);
 
   return NextResponse.json({
     ok: true,
@@ -90,6 +91,7 @@ export async function GET(req: Request) {
     cart: state.cart,
     orders: state.orders,
     pending: state.pending,
+    usual,
   });
 }
 

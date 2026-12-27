@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import type { ToolResult } from '@/lib/errors';
+import { ok, type ToolResult } from '@/lib/errors';
 import {
   addToCart,
   cancelOrder,
   clearCart,
   getMenu,
+  getUsualOrder,
   listOrders,
   placeOrder,
   previewOrder,
@@ -341,6 +342,30 @@ const definitions: ToolDef[] = [
     outputSchema: result({ orders: z.array(orderOut).optional() }),
     handler: (_input, ctx) => listOrders(ctx.userId),
   },
+  {
+    name: 'get_usual',
+    title: 'Get your usual',
+    description:
+      'Return the dish this user orders most often (from non-cancelled orders), with the usual quantity and restaurant. ' +
+      'Returns usual=null for a new account. Use when the user asks for “my usual” or “the usual”.',
+    inputSchema: emptyInput,
+    outputSchema: result({
+      usual: z
+        .object({
+          dish_id: z.string(),
+          name: z.string(),
+          quantity: z.number(),
+          restaurant: z.object({ id: z.string(), name: z.string() }),
+          times_ordered: z.number(),
+        })
+        .nullable()
+        .optional(),
+    }),
+    handler: async (_input, ctx) => {
+      const usual = await getUsualOrder(ctx.userId);
+      return usual ? ok({ usual }) : ok({ usual: null });
+    },
+  },
 ];
 
 export const TOOL_DEFS: ToolDef[] = definitions;
@@ -390,6 +415,10 @@ export function summarizeTool(name: string, out: ToolResult): string {
       return `Order ${o.order?.id} cancelled`;
     case 'list_orders':
       return `${o.orders?.length ?? 0} past order${o.orders?.length === 1 ? '' : 's'}`;
+    case 'get_usual':
+      return o.usual
+        ? `Your usual: ${o.usual.quantity} × ${o.usual.name} (${o.usual.times_ordered}× before)`
+        : 'No usual order yet';
     default:
       return name;
   }

@@ -757,4 +757,67 @@ export async function listOrders(userId: string): Promise<ToolResult> {
   return ok({ orders: rows.map((o) => orderView(o, now)) });
 }
 
+export type UsualOrder = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  restaurant: { id: string; name: string };
+  times_ordered: number;
+};
+
+/**
+ * "Your usual": the dish the user has ordered most often across non-cancelled orders.
+ * New accounts (or only-cancelled histories) get null. The quantity mirrors the most
+ * recent order that contained the dish, clamped to the allowed per-dish range.
+ */
+export async function getUsualOrder(userId: string): Promise<UsualOrder | null> {
+  const db = conn();
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(50);
+  type Tally = {
+    dishId: string;
+    name: string;
+    totalQty: number;
+    times: number;
+    lastQty: number;
+    restaurantId: string;
+    restaurantName: string;
+  };
+  const tally = new Map<string, Tally>();
+  // Rows are newest first, so the first time a dish appears is its most recent order.
+  for (const order of rows) {
+    if (order.cancelledAt) continue;
+    for (const item of order.items) {
+      const existing = tally.get(item.dish_id);
+      if (existing) {
+        existing.totalQty += item.quantity;
+        existing.times += 1;
+      } else {
+        tally.set(item.dish_id, {
+          dishId: item.dish_id,
+          name: item.name,
+          totalQty: item.quantity,
+          times: 1,
+          lastQty: item.quantity,
+          restaurantId: order.restaurantId,
+          restaurantName: order.restaurantName,
+        });
+      }
+    }
+  }
+  const best = [...tally.values()].sort((a, b) => b.times - a.times || b.totalQty - a.totalQty)[0];
+  if (!best) return null;
+  return {
+    dish_id: best.dishId,
+    name: best.name,
+    quantity: Math.min(MAX_QTY_PER_DISH, Math.max(1, best.lastQty)),
+    restaurant: { id: best.restaurantId, name: best.restaurantName },
+    times_ordered: best.times,
+  };
+}
+
 
