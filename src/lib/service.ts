@@ -369,6 +369,9 @@ export async function addToCart(userId: string, dishId: string, quantity = 1): P
 
   const [r] = await db.select().from(restaurants).where(eq(restaurants.id, dish.restaurantId)).limit(1);
   if (!r) return fail('RESTAURANT_NOT_FOUND', 'That dish has no restaurant.', 'Pick another dish.');
+  if (r.city !== user.city) {
+    return fail('WRONG_CITY', `That restaurant does not deliver to ${user.city}.`, 'Search for a restaurant in your city.');
+  }
   if (!openNow(r)) {
     return fail(
       'RESTAURANT_CLOSED',
@@ -444,6 +447,13 @@ function validateCartForOrder(rows: CartRow[], user: UserRow, now: Date) {
     return fail('CART_EMPTY', 'Your cart is empty.', 'Find a dish with search_restaurants and get_menu, then call add_to_cart.');
   }
   const restaurant = rows[0].restaurant;
+  if (restaurant.city !== user.city) {
+    return fail(
+      'WRONG_CITY',
+      `That restaurant does not deliver to ${user.city}.`,
+      'Clear the cart and pick a restaurant in your city.',
+    );
+  }
   if (!openNow(restaurant, now)) {
     return fail(
       'RESTAURANT_CLOSED',

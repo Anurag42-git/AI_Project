@@ -72,7 +72,7 @@ Open `src/lib/guardrails.ts`:
 
 Show the tests proving it without an LLM: `npm test` (39 tests: guardrails, sanitisation, time/geo).
 
-Try the MCP door directly (new terminal; 24 checks, no LLM involved):
+Try the MCP door directly (new terminal; 25 checks, no LLM involved):
 
 ```bash
 npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app

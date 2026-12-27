@@ -26,6 +26,10 @@ describe('allergen normalisation', () => {
     expect(normalizeAllergen('PeAnUt')).toBe('peanut');
     expect(normalizeAllergen('tree nut')).toBe('tree_nut');
     expect(normalizeAllergen('prawns')).toBe('shellfish');
+    expect(normalizeAllergen('lactose')).toBe('dairy');
+    // "Seafood" includes finfish, but the dataset only models shellfish. Do not
+    // silently normalize a broader allergy to the narrower shellfish category.
+    expect(normalizeAllergen('seafood')).toBe('seafood');
     expect(normalizeAllergens(['groundnut', 'peanut', 'milk'])).toEqual(['peanut', 'dairy']);
   });
 });
@@ -123,7 +127,18 @@ describe('explicit yes detection for the agent gate', () => {
     'accepts %s',
     (text) => expect(isExplicitYes(text)).toBe(true),
   );
-  it.each(['no', 'not yet', 'yes, but make it two', 'wait, add a coke', 'yes swap the paneer', "don't place it", 'maybe later', 'make it two'])(
+  it.each([
+    'no',
+    'not yet',
+    'yes, but make it two',
+    'wait, add a coke',
+    'yes swap the paneer',
+    "don't place it",
+    'maybe later',
+    'make it two',
+    'yes?',
+    'yes, is that right?',
+  ])(
     'rejects %s',
     (text) => expect(isExplicitYes(text)).toBe(false),
   );
