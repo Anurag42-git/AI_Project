@@ -946,6 +946,42 @@ export default function GenieClient() {
                 <p className="ticket-footnote">All items are re-checked against your diet and allergens when you place the order.</p>
               )}
 
+              {orders.length > 0 && (
+                <details className="order-history">
+                  <summary>
+                    <span>Order history</span>
+                    <span className="order-history-count">{orders.length}</span>
+                  </summary>
+                  <ol className="order-history-list">
+                    {orders.map((order) => {
+                      const statusLabel =
+                        order.status === 'CANCELLED'
+                          ? 'Cancelled'
+                          : LIFECYCLE_LABEL[order.status] ?? order.status.replaceAll('_', ' ');
+                      const statusClass =
+                        order.status === 'CANCELLED'
+                          ? 'history-status cancelled'
+                          : order.status === 'DELIVERED'
+                            ? 'history-status delivered'
+                            : 'history-status';
+                      return (
+                        <li key={order.id} className="order-history-item">
+                          <div className="order-history-top">
+                            <strong>#{order.id.replace('ORD-', '')}</strong>
+                            <span className={statusClass}>{statusLabel}</span>
+                          </div>
+                          <p>{order.restaurant.name}</p>
+                          <div className="order-history-bottom">
+                            <time dateTime={order.placed_at}>{formatIst(order.placed_at)} IST</time>
+                            <strong>₹{order.total}</strong>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+              )}
+
               <p className="ticket-thanks">*** THANK YOU · COOKED FRESH IN INDIA ***</p>
               <div className="torn-edge" style={{ clipPath: TORN_POLYGON }} aria-hidden="true" />
             </div>
