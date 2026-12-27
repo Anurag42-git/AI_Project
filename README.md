@@ -99,11 +99,12 @@ Create a token on `/settings` (shown once) or mint a throwaway eval user:
 curl -s -X POST https://twiggy-genie-three-xi.vercel.app/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-# -> {"token":"tg_...","user":{"id":"...","name":"Eval User",...}}
+# -> {"token":"tg_..."}
 ```
 
-`POST /api/eval/token` accepts `{diet?, allergens?, city?, budget?}` and creates a fresh user each
-call.
+`POST /api/eval/token` accepts `{diet, city, allergens?, budget?}` and creates a fresh user and
+MCP bearer token on each call. The response contains only `{"token":"tg_..."}`; keep that token
+private and send it only in the `Authorization: Bearer` header.
 
 ### Tools
 
@@ -247,11 +248,12 @@ Cost is an **estimate** from token usage reported by the streaming API at list p
 
 ### Results — production run
 
-The 40-intent production eval was **started but did not complete**. It reached intent 8; intents 1–4
-and 6–8 passed, while intent 5 failed with a terminated chat stream after long provider/network
+The 40-intent production eval was **started but did not complete**. It reached intent 8; intents 1?4
+and 6?8 passed, while intent 5 failed with a terminated chat stream after long provider/network
 delays. The runner then stopped before writing its JSON summary. Therefore there is no valid
 production success rate, average latency, or cost to report yet. The local 40/40 results below are
-not presented as production results. Re-run when the hosted model/network is stable:
+not presented as production results. A complete production evaluation has not yet been recorded.
+Re-run when the hosted model/network is stable and review the report before sharing it:
 
 ```bash
 $env:EVAL_BASE_URL="https://twiggy-genie-three-xi.vercel.app"
@@ -260,8 +262,8 @@ $env:EVAL_RESULTS_FILE="eval-results.json"
 npm run eval
 ```
 
-Production MCP and UI smoke checks did pass separately; those results are not a substitute for the
-incomplete LLM eval.
+The MCP and UI smoke checks passed separately; they are not a substitute for the incomplete LLM eval.
+Do not publish API keys, bearer tokens, database URLs, or user addresses.
 
 ### Results — local run (for comparison)
 

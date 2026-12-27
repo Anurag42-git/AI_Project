@@ -10,7 +10,7 @@ export function getModel(): LanguageModel {
 
   if (provider === 'google') {
     const google = createGoogleGenerativeAI({ apiKey });
-    return google(process.env.LLM_MODEL || 'gemini-2.5-flash');
+    return google(process.env.LLM_MODEL || 'gemini-3.5-flash-lite');
   }
   if (provider === 'groq') {
     const groq = createGroq({ apiKey });
@@ -20,8 +20,10 @@ export function getModel(): LanguageModel {
 }
 
 export function llmInfo() {
+  const provider = (process.env.LLM_PROVIDER || 'google').toLowerCase();
+  const defaultModel = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-3.5-flash-lite';
   return {
-    provider: (process.env.LLM_PROVIDER || 'google').toLowerCase(),
-    model: process.env.LLM_MODEL || ((process.env.LLM_PROVIDER || 'google').toLowerCase() === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.5-flash'),
+    provider,
+    model: process.env.LLM_MODEL || defaultModel,
   };
 }
