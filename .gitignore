@@ -11,4 +11,7 @@ coverage
 
 dev-server.log
 eval-local.*
+eval-prod.log
+deploy-prod.log
+smoke-prod.log
 scripts-tmp-*

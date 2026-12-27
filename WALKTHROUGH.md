@@ -72,7 +72,7 @@ Open `src/lib/guardrails.ts`:
 
 Show the tests proving it without an LLM: `npm test` (39 tests: guardrails, sanitisation, time/geo).
 
-Try the MCP door directly (new terminal; 23 checks, no LLM involved):
+Try the MCP door directly (new terminal; 24 checks, no LLM involved):
 
 ```bash
 npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app
@@ -92,9 +92,16 @@ previews with an explicit yes, then verifies the result through `GET /api/eval/s
 flags per item, totals, orders, pending). Results land in `eval-results.json`; the README shows the
 real numbers from the production run, plus one failure we found and how it was fixed.
 
-## 17:00–20:00 — Close the loop
+## 17:00–20:00 — Optional polish and close the loop
 
-- `src/lib/tool-defs.ts` is where the MCP surface lives: 11 tools, each with a Zod input and output
+- After an order exists, the ticket’s **Live updates** indicator is driven by SSE at
+  `/api/orders/stream?order_id=...`; the server sends status changes and rotates/reconnects before a
+  hosted-function timeout. If the stream fails repeatedly, the UI falls back to polling.
+- After ordering, the composer shows **Your usual** (most frequently ordered non-cancelled dish,
+  with the quantity from the most recent matching order). Clicking it still goes through search,
+  safety checks, preview and the later-turn confirmation gate.
+
+- `src/lib/tool-defs.ts` is where the MCP surface lives: 12 tools, each with a Zod input and output
   schema; `src/app/mcp/route.ts` binds a fresh tool server to the bearer token's user per request.
 - `src/lib/service.ts` is the only place business rules live. The MCP handler, the agent, and the UI
   REST routes all call the same functions.

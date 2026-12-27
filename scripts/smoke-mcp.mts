@@ -188,6 +188,14 @@ async function main() {
     const listedOrders = await call('list_orders', {});
     check('list_orders includes the new order', listedOrders.ok === true && ((listedOrders.orders as Array<{ id: string }>) ?? []).some((o) => o.id === order?.id));
 
+    const usual = await call('get_usual', {});
+    const usualDish = usual.usual as { dish_id?: string; quantity?: number; times_ordered?: number } | null;
+    check(
+      'get_usual returns the most frequent dish from non-cancelled orders',
+      usual.ok === true && usualDish?.dish_id === 'D0001' && usualDish.quantity === 2 && usualDish.times_ordered === 1,
+      usualDish ? `${usualDish.quantity} × ${usualDish.dish_id}` : 'no usual',
+    );
+
     const cancelled = await call('cancel_order', { order_id: order?.id ?? '' });
     check('cancel_order cancels before PREPARING', cancelled.ok === true && (cancelled.order as { status?: string })?.status === 'CANCELLED', String((cancelled.order as { status?: string })?.status));
 

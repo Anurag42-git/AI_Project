@@ -18,7 +18,7 @@ Twiggy Genie is one Next.js app with **one service layer** and **three doors** i
                                                      Neon Postgres (Drizzle)
 ```
 
-The LLM never enforces a rule. It can only choose which of the eleven tools to call with which
+The LLM never enforces a rule. It can only choose which of the twelve tools to call with which
 arguments; every safety, pricing, time, lifecycle and confirmation rule lives in
 `src/lib/service.ts` + `src/lib/guardrails.ts` and runs identically for MCP callers, the streaming
 agent and the REST helpers.
@@ -36,8 +36,8 @@ agent and the REST helpers.
 | `src/app/api/eval/token` | Creates a throwaway user with `{diet, allergens, city, budget}` and returns `{token}` for tests/eval. |
 | `src/app/api/eval/state` | Read-only `{user, cart, orders}` (orders enriched with current dish safety data) for eval assertions. |
 | `src/app/api/auth/*`, `/api/me`, `/api/tokens` | Signup/login/logout, profile read/update, MCP token create/list/revoke. |
-| `src/app/api/orders`, `/api/orders/[id]/cancel` | Session-cookie order list and cancel for the UI ticket. |
-| `src/components/GenieClient.tsx` | Chat + kitchen ticket UI: NDJSON reader, stamps, ticket, confirm button, PLACED stamp, lifecycle rail, mobile bottom sheet. |
+| `src/app/api/orders`, `/api/orders/[id]/cancel`, `/api/orders/stream` | Session-cookie order list/cancel plus authenticated SSE tracking with reconnect. |
+| `src/components/GenieClient.tsx` | Chat + kitchen ticket UI: NDJSON reader, live tool trace, stamps, ticket, confirm button, PLACED stamp, SSE lifecycle rail, “your usual” shortcut, mobile bottom sheet. |
 | `src/app/genie`, `login`, `signup`, `settings` | The four UI pages. `src/app/page.tsx` is the landing page. |
 | `src/lib/time.ts`, `src/lib/geo.ts` | Asia/Kolkata opening hours, order lifecycle derivation, haversine distance and ETA. |
 | `src/lib/sanitize.ts` | Strips prompt-injection sentences from untrusted restaurant/dish text before it reaches a model or client. |
@@ -106,11 +106,11 @@ reports `status: CANCELLED`, `can_cancel: false`, and keeps its timeline. Orders
 - Streamable HTTP via `mcp-handler`. Every request must carry `Authorization: Bearer tg_...`; anything
   else gets `401` with `WWW-Authenticate: Bearer`. A fresh server bound to the token's user is built
   per request.
-- 11 tools, each with Zod `inputSchema` **and** `outputSchema`; results are returned as both `content`
+- 12 tools, each with Zod `inputSchema` **and** `outputSchema`; results are returned as both `content`
   text and `structuredContent`:
   - required: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`,
     `place_order`, `track_order`, `cancel_order`
-  - helpers: `update_cart_item`, `clear_cart`, `list_orders`
+  - helpers: `update_cart_item`, `clear_cart`, `list_orders`, `get_usual`
 - Handlers in `tool-defs.ts` validate input, call the service and return its `ToolResult`
   (`{ok:true,...}` or `{ok:false,error:{code,message,next_step}}`). There is no business logic in the
   MCP layer.
@@ -201,6 +201,18 @@ leaf, plus `#FFFFFF` paper) and the typeface is Anek Latin via `next/font`.
 Pages: `/` landing, `/login`, `/signup`, `/genie`, `/settings` (profile edit and MCP token
 create/revoke with copyable connect snippets).
 
+### Live tracking and “your usual”
+
+- `/api/orders/stream?order_id=ORD-...` is authenticated with the existing session cookie or bearer
+  token and returns SSE (`hello`, `order`, `done`, `reconnect`). It re-derives lifecycle status every
+  1.5 seconds, emits only changed status/cancelability, sends heartbeats, rotates at 50 seconds before
+  Vercel's function timeout, and lets `EventSource` reconnect. The client falls back to 5-second
+  polling after repeated stream failures and stops on `DELIVERED`/`CANCELLED`.
+- `get_usual` tallies up to 50 recent non-cancelled order snapshots, picks the dish ordered most often
+  (ties by total quantity), and returns its quantity and restaurant from the most recent matching
+  order. It returns `usual: null` for a user without order history. The composer shows this shortcut
+  after the first order; clicking it still goes through search, safety checks, preview and confirmation.
+
 ## Eval (`scripts/eval.ts`)
 
 `npm run eval` reads `twiggy_genie_v1/intents.json` (40 intents). For each intent it creates a fresh
@@ -238,8 +250,8 @@ that performed no mutating tool call are retried up to 3 times. Env knobs: `EVAL
 
 ## Deliberate limits
 
-- No payments, no multi-restaurant carts, no stored delivery partner location — tracking shows the
-  time-derived status rail. No real-time SSE push for tracking (refresh polls `/api/orders`).
+- No payments, no multi-restaurant carts, or stored delivery partner location. Tracking is a
+  time-derived status rail delivered over SSE; it is not GPS/driver tracking.
 - The eval's cost figure is an estimate from token usage and list prices, not a billing statement.
 - The LLM is called with a compact tool set and short replies, but input tokens dominate (system
   prompt + tool schemas); see README for measured numbers.

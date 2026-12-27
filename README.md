@@ -107,7 +107,7 @@ call.
 
 ### Tools
 
-All 11 tools have a Zod **input schema** and **output schema** (MCP `tools/list`) and return a JSON
+All 12 tools have a Zod **input schema** and **output schema** (MCP `tools/list`) and return a JSON
 text block plus `structuredContent`. Results are either `{ok:true, ...}` or
 `{ok:false, error:{code, reason, next_step}}`.
 
@@ -124,6 +124,7 @@ text block plus `structuredContent`. Results are either `{ok:true, ...}` or
 | `track_order` | Order + derived status + timeline. |
 | `list_orders` | The user's orders, newest first. |
 | `cancel_order` | Cancel while `PLACED`/`ACCEPTED` (before `PREPARING`); sets `cancelled_at`, keeps the order. |
+| `get_usual` | Most frequently ordered dish from recent non-cancelled orders, with its recent quantity and restaurant. |
 
 ### Connect a client
 
@@ -153,7 +154,7 @@ curl -i https://twiggy-genie-three-xi.vercel.app/mcp \
 
 Without a token the same request returns `401 Unauthorized` and `WWW-Authenticate: Bearer`.
 
-### Smoke test (23 checks, no LLM)
+### Smoke test (24 checks, no LLM)
 
 `scripts/smoke-mcp.mts` connects with `@modelcontextprotocol/client` and asserts the auth wall,
 schemas, safety, confirmation and lifecycle behaviour end to end:
@@ -162,7 +163,7 @@ schemas, safety, confirmation and lifecycle behaviour end to end:
 npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app
 ```
 
-Production output (saved in [`smoke-prod.log`](smoke-prod.log)):
+Production output:
 
 ```
 Twiggy Genie MCP smoke · base=https://twiggy-genie-three-xi.vercel.app
@@ -170,8 +171,8 @@ Twiggy Genie MCP smoke · base=https://twiggy-genie-three-xi.vercel.app
   PASS  /mcp rejects bad bearer token with 401 — HTTP 401
   PASS  POST /api/eval/token returns a token
   PASS  raw JSON-RPC POST initialize (2025-06-18) — HTTP 200, server=twiggy-genie
-  PASS  tools/list exposes all required tools — add_to_cart, cancel_order, clear_cart, get_menu, list_orders, place_order, preview_order, search_restaurants, track_order, update_cart_item, view_cart
-  PASS  every tool has an inputSchema and outputSchema — 11 tools
+  PASS  tools/list exposes all required tools — add_to_cart, cancel_order, clear_cart, get_menu, get_usual, list_orders, place_order, preview_order, search_restaurants, track_order, update_cart_item, view_cart
+  PASS  every tool has an inputSchema and outputSchema — 12 tools
   PASS  search_restaurants finds open dosa options — 24 dish(es)
   PASS  search_restaurants only returns allowed dishes
   PASS  get_menu R001 lists D0001 as allowed (explicit empty allergens) — allowed=true
@@ -187,10 +188,11 @@ Twiggy Genie MCP smoke · base=https://twiggy-genie-three-xi.vercel.app
   PASS  place_order with an unknown id fails CONFIRMATION_INVALID — CONFIRMATION_INVALID
   PASS  track_order returns the order and timeline — PLACED
   PASS  list_orders includes the new order
+  PASS  get_usual returns the most frequent dish from non-cancelled orders — 2 × D0001
   PASS  cancel_order cancels before PREPARING — CANCELLED
   PASS  cancelling twice is refused — ALREADY_CANCELLED
 
-23 passed, 0 failed
+24 passed, 0 failed
 ```
 
 ---
@@ -245,7 +247,21 @@ Cost is an **estimate** from token usage reported by the streaming API at list p
 
 ### Results — production run
 
-PROD_EVAL_PLACEHOLDER
+The 40-intent production eval was **started but did not complete**. It reached intent 8; intents 1–4
+and 6–8 passed, while intent 5 failed with a terminated chat stream after long provider/network
+delays. The runner then stopped before writing its JSON summary. Therefore there is no valid
+production success rate, average latency, or cost to report yet. The local 40/40 results below are
+not presented as production results. Re-run when the hosted model/network is stable:
+
+```bash
+$env:EVAL_BASE_URL="https://twiggy-genie-three-xi.vercel.app"
+$env:EVAL_DELAY_MS="1500"
+$env:EVAL_RESULTS_FILE="eval-results.json"
+npm run eval
+```
+
+Production MCP and UI smoke checks did pass separately; those results are not a substitute for the
+incomplete LLM eval.
 
 ### Results — local run (for comparison)
 
@@ -299,7 +315,7 @@ the service — these changes only make the model's *behaviour* match them.
 ```bash
 npm run typecheck    # tsc --noEmit — clean
 npm test             # vitest — 39 tests in 3 files (guardrails, sanitize, time/geo)
-npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # 23/23 pass
+npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # 24/24 pass
 npm run eval         # 40/40 intents pass (production numbers above)
 ```
 
@@ -331,11 +347,9 @@ Full rationale and the data model: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Known limits
 
-- No payments, delivery-partner tracking, or multi-restaurant carts. Tracking shows the time-derived
-  lifecycle rail and refreshes by polling `/api/orders` (the optional live-SSE tracking stretch goal
-  was not built; the core product was prioritised).
+- No payments, GPS/driver tracking, or multi-restaurant carts. Order lifecycle is derived from time
+  and delivered over SSE; the browser reconnects and falls back to polling if SSE is unavailable.
 - `[]` in the dish allergen column is treated as "explicitly contains none" per the dataset README;
   only missing/non-array values block as unknown. This is documented in ARCHITECTURE.md.
 - Eval cost is an estimate from token usage and list prices.
-- Optional stretch goals (live tool-trace stream, "your usual", voice/Hinglish) were not built; see
-  `ARCHITECTURE.md` "Deliberate limits".
+- Voice/Hinglish were not built; see `ARCHITECTURE.md` "Deliberate limits".
