@@ -164,37 +164,11 @@ schemas, safety, confirmation and lifecycle behaviour end to end:
 npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app
 ```
 
-Production output:
-
-```
-Twiggy Genie MCP smoke · base=https://twiggy-genie-three-xi.vercel.app
-  PASS  /mcp rejects no Authorization header with 401 — HTTP 401
-  PASS  /mcp rejects bad bearer token with 401 — HTTP 401
-  PASS  POST /api/eval/token returns a token
-  PASS  raw JSON-RPC POST initialize (2025-06-18) — HTTP 200, server=twiggy-genie
-  PASS  tools/list exposes all required tools — add_to_cart, cancel_order, clear_cart, get_menu, get_usual, list_orders, place_order, preview_order, search_restaurants, track_order, update_cart_item, view_cart
-  PASS  every tool has an inputSchema and outputSchema — 12 tools
-  PASS  search_restaurants finds open dosa options — 24 dish(es)
-  PASS  search_restaurants only returns allowed dishes
-  PASS  get_menu R001 lists D0001 as allowed (explicit empty allergens) — allowed=true
-  PASS  get_menu marks blocked dishes with a reason — D0002: Chettinad Chicken contains meat and is not vegetarian.
-  PASS  add_to_cart refuses a blocked dish — DIET
-  PASS  add_to_cart adds D0001 × 2 — cart total ₹686
-  PASS  view_cart shows 2 × D0001 and the running total — total ₹686
-  PASS  preview_order mints a confirmation_id — total ₹686
-  PASS  place_order with an outdated confirmation fails CART_CHANGED — CART_CHANGED
-  PASS  update_cart_item sets the quantity back to 2 — total ₹686
-  PASS  place_order succeeds with a fresh confirmation — ORD-E9AC2C6A ₹686
-  PASS  replaying the same confirmation fails CONFIRMATION_USED — CONFIRMATION_USED
-  PASS  place_order with an unknown id fails CONFIRMATION_INVALID — CONFIRMATION_INVALID
-  PASS  track_order returns the order and timeline — PLACED
-  PASS  list_orders includes the new order
-  PASS  get_usual returns the most frequent dish from non-cancelled orders — 2 × D0001
-  PASS  cancel_order cancels before PREPARING — CANCELLED
-  PASS  cancelling twice is refused — ALREADY_CANCELLED
-
-24 passed, 0 failed
-```
+The earlier 23-check production MCP run passed before `get_usual` was added. The latest 24-check run
+passed the auth wall, `tools/list` (including 12 input/output schemas), safe search, menu, blocked
+add, cart, preview, stale-confirmation rejection and quantity update (16 checks) before Vercel reset
+the connection during a later `place_order` call. **The updated full production smoke has not yet
+passed.** This is recorded as a transport interruption, not a successful test:
 
 ---
 
@@ -262,8 +236,10 @@ $env:EVAL_RESULTS_FILE="eval-results.json"
 npm run eval
 ```
 
-The MCP and UI smoke checks passed separately; they are not a substitute for the incomplete LLM eval.
-Do not publish API keys, bearer tokens, database URLs, or user addresses.
+The earlier 23-check MCP and UI smoke checks passed before adding the `get_usual` assertion. The
+updated 24-check production smoke run has so far hit an intermittent Vercel `ECONNRESET` during tool
+calls, so its full pass is not claimed here. Do not publish API keys, bearer tokens, database URLs,
+or user addresses.
 
 ### Results — local run (for comparison)
 
@@ -317,8 +293,8 @@ the service — these changes only make the model's *behaviour* match them.
 ```bash
 npm run typecheck    # tsc --noEmit — clean
 npm test             # vitest — 39 tests in 3 files (guardrails, sanitize, time/geo)
-npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # 24/24 pass
-npm run eval         # 40/40 intents pass (production numbers above)
+npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # rerun after transient ECONNRESET
+npm run eval         # reruns against EVAL_BASE_URL; local baseline above is 40/40
 ```
 
 The unit tests cover: allergen alias normalisation (`groundnut`/`peanuts` → `peanut`, …), missing vs
