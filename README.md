@@ -5,7 +5,7 @@ three doors in front of it:
 
 - **Web agent** at `/genie`: a streaming chat with a "kitchen ticket" cart that you confirm with one
   button.
-- **Remote MCP server** at `/mcp` (Streamable HTTP): 11 typed tools any MCP client can call.
+- **Remote MCP server** at `/mcp` (Streamable HTTP): 12 typed tools any MCP client can call.
 - **REST helpers** for the ticket UI, tokens and eval state.
 
 All diet, allergen, budget, timing, lifecycle and confirmation rules live in `src/lib/service.ts` +
@@ -31,7 +31,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md) · [WALKTHROUGH.md](WALKTHROUGH.
   `jain_friendly=true`; eggetarian blocks meat even if the flag is wrong.
 - **Budget and high-value** — totals above ₹2,000 need `confirm_high_value=true`; totals above the
   user's budget need `override_budget=true`. When both apply, the ₹2,000 confirmation is asked first.
-- **One cart, one restaurant** — adding from another restaurant fails with `CART_OTHER_RESTAURANT`.
+- **One cart, one restaurant, one profile city** — adding from another restaurant fails with
+  `CART_OTHER_RESTAURANT`; a cross-city dish fails with `WRONG_CITY`, rechecked at preview/place too.
 - **Confirmation ids** — `preview_order` mints a random single-use id bound to the user and a hash of
   the restaurant + items + quantities + prices, valid for 10 minutes. `place_order` consumes it inside
   a `SELECT … FOR UPDATE` transaction; a replay fails `CONFIRMATION_USED`, an edited cart fails
@@ -155,7 +156,7 @@ curl -i https://twiggy-genie-three-xi.vercel.app/mcp \
 
 Without a token the same request returns `401 Unauthorized` and `WWW-Authenticate: Bearer`.
 
-### Smoke test (24 checks, no LLM)
+### Smoke test (25 checks, no LLM)
 
 `scripts/smoke-mcp.mts` connects with `@modelcontextprotocol/client` and asserts the auth wall,
 schemas, safety, confirmation and lifecycle behaviour end to end:
@@ -164,10 +165,11 @@ schemas, safety, confirmation and lifecycle behaviour end to end:
 npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app
 ```
 
-The earlier 23-check production MCP run passed before `get_usual` was added. The latest 24-check run
-passed the auth wall, `tools/list` (including 12 input/output schemas), safe search, menu, blocked
-add, cart, preview, stale-confirmation rejection and quantity update (16 checks) before Vercel reset
-the connection during a later `place_order` call. **The updated full production smoke has not yet
+The earlier 23-check production MCP run passed before `get_usual` and the city guard were added. The
+latest 24-check run passed the auth wall, `tools/list` (including 12 input/output schemas), safe
+search, menu, blocked add, cart, preview, stale-confirmation rejection and quantity update (16 checks)
+before Vercel reset the connection during a later `place_order` call. The smoke script now also
+asserts that a safe dish from another city is refused. **The updated full production smoke has not yet
 passed.** This is recorded as a transport interruption, not a successful test:
 
 ---
@@ -292,8 +294,8 @@ the service — these changes only make the model's *behaviour* match them.
 
 ```bash
 npm run typecheck    # tsc --noEmit — clean
-npm test             # vitest — 39 tests in 3 files (guardrails, sanitize, time/geo)
-npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # rerun after transient ECONNRESET
+npm test             # vitest — 41 tests in 3 files (guardrails, sanitize, time/geo)
+npm run smoke:mcp -- https://twiggy-genie-three-xi.vercel.app   # 25 checks; rerun after transient ECONNRESET
 npm run eval         # reruns against EVAL_BASE_URL; local baseline above is 40/40
 ```
 

@@ -173,8 +173,11 @@ export default function GenieClient() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openStamps, setOpenStamps] = useState<Record<string, boolean>>({});
   const [orderBusy, setOrderBusy] = useState(false);
+  const [ticketPrinting, setTicketPrinting] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const previousTicketQuantitiesRef = useRef<Map<string, number> | null>(null);
+  const printTimerRef = useRef<number | null>(null);
 
   const loadInitial = useCallback(async () => {
     setLoading(true);
@@ -541,6 +544,28 @@ export default function GenieClient() {
   const canConfirm = Boolean(pending && pending.total > 0 && cartItems.length > 0 && !sending);
   const totalItems = ticketItems.reduce((sum, i) => sum + i.quantity, 0);
 
+  // Purely visual receipt feedback: animate only when cart quantities increase,
+  // never when the initial cart is restored or an order clears it.
+  useEffect(() => {
+    const quantities = new Map(cartItems.map((item) => [item.dish_id, item.quantity]));
+    const previous = previousTicketQuantitiesRef.current;
+    previousTicketQuantitiesRef.current = quantities;
+    if (!previous) return;
+    const itemWasAdded = [...quantities].some(([id, quantity]) => quantity > (previous.get(id) ?? 0));
+    if (!itemWasAdded) return;
+
+    setTicketPrinting(true);
+    if (printTimerRef.current !== null) window.clearTimeout(printTimerRef.current);
+    printTimerRef.current = window.setTimeout(() => {
+      setTicketPrinting(false);
+      printTimerRef.current = null;
+    }, 420);
+    return () => {
+      if (printTimerRef.current !== null) window.clearTimeout(printTimerRef.current);
+      printTimerRef.current = null;
+    };
+  }, [cartItems]);
+
   return (
     <div className="genie-shell">
       <header className="topbar">
@@ -643,7 +668,10 @@ export default function GenieClient() {
                         key={starter}
                         type="button"
                         className="starter"
-                        onClick={() => sendMessage(starter)}
+                        onClick={() => {
+                          setInput(starter);
+                          textareaRef.current?.focus();
+                        }}
                         disabled={sending}
                       >
                         {starter}
@@ -781,7 +809,11 @@ export default function GenieClient() {
                 Close
               </button>
             </div>
-            <div className="ticket" aria-live="polite">
+            <div className="ticket-hanger" aria-hidden="true">
+              <span className="ticket-hanger-bar" />
+              <span className="ticket-clip" />
+            </div>
+            <div className={`ticket ${ticketPrinting ? 'ticket-printing' : ''}`} aria-live="polite">
               <div className="ticket-head">
                 <div>
                   <p className="ticket-brand">TWIGGY GENIE</p>
@@ -914,6 +946,42 @@ export default function GenieClient() {
                 <p className="ticket-footnote">All items are re-checked against your diet and allergens when you place the order.</p>
               )}
 
+              {orders.length > 0 && (
+                <details className="order-history">
+                  <summary>
+                    <span>Order history</span>
+                    <span className="order-history-count">{orders.length}</span>
+                  </summary>
+                  <ol className="order-history-list">
+                    {orders.map((order) => {
+                      const statusLabel =
+                        order.status === 'CANCELLED'
+                          ? 'Cancelled'
+                          : LIFECYCLE_LABEL[order.status] ?? order.status.replaceAll('_', ' ');
+                      const statusClass =
+                        order.status === 'CANCELLED'
+                          ? 'history-status cancelled'
+                          : order.status === 'DELIVERED'
+                            ? 'history-status delivered'
+                            : 'history-status';
+                      return (
+                        <li key={order.id} className="order-history-item">
+                          <div className="order-history-top">
+                            <strong>#{order.id.replace('ORD-', '')}</strong>
+                            <span className={statusClass}>{statusLabel}</span>
+                          </div>
+                          <p>{order.restaurant.name}</p>
+                          <div className="order-history-bottom">
+                            <time dateTime={order.placed_at}>{formatIst(order.placed_at)} IST</time>
+                            <strong>₹{order.total}</strong>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+              )}
+
               <p className="ticket-thanks">*** THANK YOU · COOKED FRESH IN INDIA ***</p>
               <div className="torn-edge" style={{ clipPath: TORN_POLYGON }} aria-hidden="true" />
             </div>
@@ -991,6 +1059,8 @@ function OrderBlock({
 }) {
   const cancelled = order.status === 'CANCELLED';
   const delivered = order.status === 'DELIVERED';
+  const statusIndex = Math.max(0, LIFECYCLE.indexOf(order.status));
+  const scooterPosition = 4 + (statusIndex / (LIFECYCLE.length - 1)) * 92;
   return (
     <div className="order-block">
       <div className={`ink-stamp ${cancelled ? 'cancelled' : 'placed'}`} aria-label={cancelled ? 'Order cancelled' : 'Order placed'}>
@@ -1005,6 +1075,16 @@ function OrderBlock({
         <p className="cancelled-note">Cancelled {formatIst(order.cancelled_at)} IST. Nothing will be delivered.</p>
       ) : (
         <ol className="rail" aria-label="Order lifecycle">
+          <li className="scooter-marker" style={{ left: `${scooterPosition}%` }} aria-hidden="true">
+            <svg viewBox="0 0 32 24" focusable="false">
+              <path d="M5 14h12l-3-7h-4l-2 4H5z" fill="currentColor" />
+              <path d="M17 14h9l-3-5h-5l-2 5Z" fill="currentColor" />
+              <path d="M4 14h23M8 14l-2 4m16-4 3 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="8" cy="19" r="3" fill="var(--paper)" stroke="currentColor" strokeWidth="2" />
+              <circle cx="23" cy="19" r="3" fill="var(--paper)" stroke="currentColor" strokeWidth="2" />
+              <path d="M18 8h3l2 2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </li>
           {LIFECYCLE.map((step) => {
             const entry = order.timeline.find((t) => t.status === step);
             const done = Boolean(entry?.done);

@@ -29,7 +29,7 @@ agent and the REST helpers.
 | --- | --- |
 | `src/lib/guardrails.ts` | Pure diet/allergen rules (`checkDish`), budget/high-value rules (`checkTotal`), allergen alias normalisation, `isExplicitYes`. No DB, no LLM. |
 | `src/lib/service.ts` | The single service layer: search, menu, cart, preview, place, track, cancel, list, confirmation validation. |
-| `src/lib/tool-defs.ts` | The 11 MCP tools: Zod input **and** output schemas, descriptions, thin handlers that call the service, human summaries for UI stamps. |
+| `src/lib/tool-defs.ts` | The 12 MCP tools: Zod input **and** output schemas, descriptions, thin handlers that call the service, human summaries for UI stamps. |
 | `src/lib/agent.ts` | Streaming Gemini/Groq agent for the web chat: system prompt, tool wrapper, gate-aware `place_order`, NDJSON events. |
 | `src/app/api/chat/route.ts` | Chat HTTP endpoint. Owns the server-side confirmation gate and the one-conversation-per-user state. |
 | `src/app/mcp/route.ts` | Streamable HTTP MCP endpoint (`mcp-handler`), authenticated per request with a hashed bearer token. |
@@ -119,8 +119,10 @@ reports `status: CANCELLED`, `can_cancel: false`, and keeps its timeline. Orders
   only counts safe dishes. Blocked dishes never appear in search results. `get_menu` lists the full
   menu with `allowed`, `blocked_code` and `blocked_reason` for every dish so a caller can see *why*
   something is blocked.
-- Carts are per-user and **one restaurant only**: adding a dish from another restaurant fails with
-  `CART_OTHER_RESTAURANT` (the model/client must clear the cart first). `MAX_QTY_PER_DISH = 20`.
+- Carts are per-user, **one restaurant only**, and must match the user's profile city. Adding a dish
+  from another restaurant fails with `CART_OTHER_RESTAURANT`; adding a dish from another city fails
+  with `WRONG_CITY`. Preview and place re-check the restaurant city, so a stale cart or profile
+  change cannot bypass delivery-city scope. `MAX_QTY_PER_DISH = 20`.
 - `add_to_cart` re-checks diet + allergens against the live profile and refuses blocked dishes.
 - `preview_order` re-validates the cart (still open now, dishes allowed, restaurant still open), checks
   totals, and mints a confirmation id. A blocked total returns an error instead of a preview:

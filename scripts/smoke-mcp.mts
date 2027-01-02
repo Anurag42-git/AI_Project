@@ -144,6 +144,12 @@ async function main() {
       const err = bad.error as { code?: string } | undefined;
       check('add_to_cart refuses a blocked dish', bad.ok === false && ['ALLERGEN', 'DIET', 'ALLERGEN_DATA_MISSING'].includes(String(err?.code)), String(err?.code));
     }
+    const wrongCity = await call('add_to_cart', { dish_id: 'D0506', quantity: 1 });
+    check(
+      'add_to_cart refuses a safe dish from another city',
+      wrongCity.ok === false && (wrongCity.error as { code?: string })?.code === 'WRONG_CITY',
+      String((wrongCity.error as { code?: string })?.code),
+    );
     const added = await call('add_to_cart', { dish_id: 'D0001', quantity: 2 });
     check('add_to_cart adds D0001 × 2', added.ok === true, added.ok ? `cart total ₹${String(added.total)}` : JSON.stringify(added.error ?? ''));
 

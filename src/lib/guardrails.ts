@@ -56,6 +56,7 @@ const ALIASES: Record<string, string> = {
   curd: 'dairy',
   yoghurt: 'dairy',
   yogurt: 'dairy',
+  lactose: 'dairy',
   gluten: 'gluten',
   wheat: 'gluten',
   maida: 'gluten',
@@ -240,7 +241,7 @@ export function checkTotal(total: number, budget: number, flags: { overrideBudge
 /** Agent confirmations: a clear yes with no "but change X" attached. */
 export function isExplicitYes(message: string): boolean {
   const text = message.trim().toLowerCase().replace(/[!.]+$/g, '');
-  if (!text) return false;
+  if (!text || text.includes('?')) return false;
   if (/\b(but|however|wait|actually|instead|change|swap|add|remove|make it|except|no|not|don'?t|cancel|hold on)\b/.test(text)) {
     return false;
   }

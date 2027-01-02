@@ -51,6 +51,10 @@ export default function Home() {
           </div>
 
           <div className="home-ticket" aria-hidden="true">
+            <div className="ticket-hanger">
+              <span className="ticket-hanger-bar" />
+              <span className="ticket-clip" />
+            </div>
             <div className="home-ticket-head">
               <span>Kitchen ticket</span>
               <span>Bengaluru · Open now</span>
@@ -81,30 +85,39 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="home-features" aria-label="How it works">
-          <article className="home-feature">
-            <p className="eyebrow">01 · Ask in plain words</p>
-            <h2>Chat with Genie</h2>
-            <p>
-              Say what you feel like eating. Genie searches open kitchens, adds to your ticket and previews the order
-              with a total and ETA. Every tool call is shown as a kitchen stamp you can expand.
-            </p>
+        <section className="home-features order-line" aria-label="How it works">
+          <article className="home-feature order-step">
+            <span className="order-step-number" aria-hidden="true">01</span>
+            <div className="order-step-copy">
+              <p className="eyebrow">Ask in plain words</p>
+              <h2>Chat with Genie</h2>
+              <p>
+                Say what you feel like eating. Genie searches open kitchens, adds to your ticket and previews the order
+                with a total and ETA. Every tool call is shown as a kitchen stamp you can expand.
+              </p>
+            </div>
           </article>
-          <article className="home-feature">
-            <p className="eyebrow">02 · Confirm with one tap</p>
-            <h2>Nothing places itself</h2>
-            <p>
-              A single-use confirmation is bound to you and your cart for 10 minutes. The order tool is only released
-              after you say yes in a later turn — and the server checks every rule again inside a locked transaction.
-            </p>
+          <article className="home-feature order-step">
+            <span className="order-step-number" aria-hidden="true">02</span>
+            <div className="order-step-copy">
+              <p className="eyebrow">Confirm with one tap</p>
+              <h2>Nothing places itself</h2>
+              <p>
+                A single-use confirmation is bound to you and your cart for 10 minutes. The order tool is only released
+                after you say yes in a later turn — and the server checks every rule again inside a locked transaction.
+              </p>
+            </div>
           </article>
-          <article className="home-feature">
-            <p className="eyebrow">03 · Or bring your own client</p>
-            <h2>MCP at <code>/mcp</code></h2>
-            <p>
-              Create a personal token in Settings and connect Claude or any Streamable HTTP MCP client. The same
-              eleven tools, the same guardrails, typed inputs and outputs.
-            </p>
+          <article className="home-feature order-step">
+            <span className="order-step-number" aria-hidden="true">03</span>
+            <div className="order-step-copy">
+              <p className="eyebrow">Or bring your own client</p>
+              <h2>MCP at <code>/mcp</code></h2>
+              <p>
+                Create a personal token in Settings and connect Claude or any Streamable HTTP MCP client. The same
+                twelve tools, the same guardrails, typed inputs and outputs.
+              </p>
+            </div>
           </article>
         </section>
       </main>
